@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { EstimateSketchPanel } from "@/components/claims/estimate-sketch-panel";
 
 function newId(prefix: string) {
   return `${prefix}-${Math.random().toString(36).slice(2, 8)}`;
@@ -27,7 +28,10 @@ function newId(prefix: string) {
 
 export function EstimateTab({ claim, editable }: ClaimWorkspaceProps) {
   const router = useRouter();
-  const [prep, setPrep] = useState<EstimatePrep>(claim.estimatePrep ?? emptyEstimatePrep());
+  const [prep, setPrep] = useState<EstimatePrep>(() => {
+    const current = claim.estimatePrep ?? emptyEstimatePrep();
+    return { ...emptyEstimatePrep(), ...current, sketches: current.sketches ?? [] };
+  });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -77,11 +81,11 @@ export function EstimateTab({ claim, editable }: ClaimWorkspaceProps) {
     }));
   }
 
-  async function save() {
+  async function save(next: EstimatePrep = prep) {
     setError("");
     setBusy(true);
     try {
-      const result = await saveEstimatePrepAction(claim.id, prep);
+      const result = await saveEstimatePrepAction(claim.id, next);
       if (!result.ok) {
         setError(result.error);
         return;
@@ -140,6 +144,16 @@ export function EstimateTab({ claim, editable }: ClaimWorkspaceProps) {
           </Button>
         </div>
       </section>
+
+      <EstimateSketchPanel
+        claimId={claim.id}
+        claimNumber={claim.claimNumber}
+        prep={prep}
+        editable={editable}
+        busy={busy}
+        onChange={setPrep}
+        onSave={save}
+      />
 
       <section className="rounded-2xl border border-brand-gold/15 p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-3">

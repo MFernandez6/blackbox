@@ -32,4 +32,40 @@ describe("estimate prep", () => {
     expect(prep.lines).toHaveLength(1);
     expect(prep.lines[0]?.unitPrice).toBeNull();
   });
+
+  it("keeps a bedroom sketch and drops an opening with no wall", () => {
+    const prep = coerceEstimatePrep({
+      sketches: [
+        {
+          roomName: "Bedroom",
+          lengthFt: 10,
+          widthFt: 10,
+          openings: [
+            { kind: "DOOR", wall: "SOUTH", offset: 0.2, widthFt: 3 },
+            { kind: "WINDOW", wall: "UP", offset: 0.5 },
+          ],
+        },
+      ],
+    });
+    expect(prep.sketches).toHaveLength(1);
+    expect(prep.sketches[0]?.openings).toHaveLength(1);
+    expect(prep.sketches[0]?.lengthFt).toBe(10);
+  });
+
+  it("keeps a labeled damage circle and drops a mark with no label", () => {
+    const prep = coerceEstimatePrep({
+      sketches: [
+        {
+          roomName: "Bedroom",
+          damageMarks: [
+            { label: "ceiling staining", x: 0.4, y: 0.3, radius: 0.15, arrow: true, arrowX: 0.8, arrowY: 0.1 },
+            { label: "", x: 0.2, y: 0.2 },
+          ],
+        },
+      ],
+    });
+    expect(prep.sketches[0]?.damageMarks).toHaveLength(1);
+    expect(prep.sketches[0]?.damageMarks[0]?.label).toBe("ceiling staining");
+    expect(prep.sketches[0]?.damageMarks[0]?.arrow).toBe(true);
+  });
 });

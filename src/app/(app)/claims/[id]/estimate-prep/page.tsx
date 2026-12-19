@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { coerceEstimatePrep, roomMeasures } from "@/lib/claims/estimate-prep";
+import { BlacklineSketch } from "@/components/claims/blackline-sketch";
 import { formatCurrency } from "@/lib/utils";
 import { ClaimPrintActions } from "@/components/claims/claim-print-actions";
 
@@ -63,6 +64,17 @@ export default async function EstimatePrepPrintPage({ params }: { params: { id: 
           </ul>
         )}
       </section>
+
+      {prep.sketches.length ? (
+        <section>
+          <p className="eyebrow mb-3">BLACKLINE sketches</p>
+          <div className="space-y-4">
+            {prep.sketches.map((sketch) => (
+              <BlacklineSketch key={sketch.id} sketch={sketch} claimNumber={claim.claimNumber} />
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section>
         <p className="eyebrow mb-3">Line items</p>

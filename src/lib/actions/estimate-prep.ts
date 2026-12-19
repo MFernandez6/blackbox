@@ -128,6 +128,7 @@ export async function generateEstimatePrepAction(
         id: line.id || `line-${index + 1}`,
         unitPrice: previous.lines.find((old) => old.description === line.description)?.unitPrice ?? null,
       })),
+      sketches: previous.sketches,
       updatedAt: new Date().toISOString(),
     };
 
