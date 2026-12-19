@@ -27,6 +27,57 @@ export type StoredDocument = {
   storagePath: string;
 };
 
+export const MAX_CLAIM_UPLOAD_BYTES = 20 * 1024 * 1024;
+
+export function claimUploadObjectPath(claimId: string, fileName: string): string {
+  const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "upload";
+  const nonce = Math.random().toString(36).slice(2, 10).padEnd(6, "0");
+  return `${claimId}/${Date.now()}-${nonce}-${safeName}`;
+}
+
+export function isClaimUploadPath(claimId: string, objectPath: string): boolean {
+  if (!/^[a-zA-Z0-9_-]+$/.test(claimId)) return false;
+  const prefix = `${claimId}/`;
+  if (!objectPath.startsWith(prefix) || objectPath.includes("..")) return false;
+  return /^[0-9]+-[a-z0-9]+-[a-zA-Z0-9._-]+$/.test(objectPath.slice(prefix.length));
+}
+
+/** Browser upload target. The file never passes through the app server. */
+export async function createSignedClaimUpload(
+  objectPath: string
+): Promise<{ uploadUrl: string; fileUrl: string } | null> {
+  const cfg = supabaseConfig();
+  if (!cfg || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
+
+  const encoded = objectPath
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
+  const res = await fetch(
+    `${cfg.url}/storage/v1/object/upload/sign/${CLAIM_DOCS_BUCKET}/${encoded}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.key}`,
+        apikey: cfg.key,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ upsert: false }),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Storage upload could not be authorized (${res.status}): ${detail || res.statusText}`);
+  }
+  const data = (await res.json()) as { url?: string; token?: string };
+  if (!data.url) throw new Error("Storage upload could not be authorized.");
+  const uploadUrl = data.url.startsWith("http")
+    ? data.url
+    : `${cfg.url}/storage/v1${data.url.startsWith("/") ? "" : "/"}${data.url}`;
+  return { uploadUrl, fileUrl: canonicalObjectUrl(cfg, objectPath) };
+}
+
 /**
  * Canonical object reference persisted in Document.fileUrl. The bucket is
  * private, so this URL is an identifier only — it never grants access.
