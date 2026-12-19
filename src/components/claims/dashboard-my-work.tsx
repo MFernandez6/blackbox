@@ -32,6 +32,16 @@ export type MyWorkFile = {
   href?: string;
 };
 
+export type MyWorkDue = {
+  claimId: string;
+  claimNumber: string;
+  title: string;
+  detail: string;
+  dueDate: string | null;
+  recommended: boolean;
+  statutory: boolean;
+};
+
 export type MyWorkNote = {
   id: string;
   body: string;
@@ -56,6 +66,7 @@ type Props = {
   assigned: MyWorkFile[];
   tasks: MyWorkTask[];
   overdueDates: MyWorkDateAlert[];
+  due: MyWorkDue[];
   notes: MyWorkNote[];
   recent: MyWorkFile[];
 };
@@ -64,6 +75,7 @@ export function DashboardMyWork({
   assigned,
   tasks,
   overdueDates,
+  due,
   notes,
   recent,
 }: Props) {
@@ -72,6 +84,17 @@ export function DashboardMyWork({
   const recentOnly = recent.filter((c) => !assignedIds.has(c.id));
 
   const rows: WorkRow[] = [
+    ...due.map((item) => ({
+      key: `due-${item.claimId}-${item.title}`,
+      queue: item.statutory ? "Statute" : item.recommended ? "Follow-up" : "Due",
+      href: `/claims/${item.claimId}`,
+      claimNumber: item.claimNumber,
+      title: item.title,
+      detail: item.dueDate
+        ? format(new Date(`${item.dueDate.slice(0, 10)}T12:00:00`), "MMM d, yyyy")
+        : "No date",
+      alert: Boolean(item.dueDate && isBefore(startOfDay(new Date(`${item.dueDate.slice(0, 10)}T12:00:00`)), today)),
+    })),
     ...assigned.map((c) => ({
       key: `assigned-${c.id}`,
       queue: "Assigned",

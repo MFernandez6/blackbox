@@ -213,6 +213,12 @@ export type SummaryPolicyLine = {
   limits: Array<{ label: string; amount: string }>;
 };
 
+/** Parsed-policy notes printed with the coverage section. Not a coverage determination. */
+export type SummaryCoverageNote = {
+  title: string;
+  lines: string[];
+};
+
 export type SummaryHeaderValues = Record<SummaryHeaderKey, string>;
 export type SummaryTextValues = Record<SummaryTextKey, string>;
 
@@ -220,6 +226,7 @@ export type SummaryReportAuto = {
   header: SummaryHeaderValues;
   sections: SummaryTextValues;
   otherPolicies: SummaryPolicyLine[];
+  coverageNotes: SummaryCoverageNote[];
 };
 
 export type SummaryReportStatus = "DRAFT" | "FINAL";
@@ -243,6 +250,7 @@ export type SummaryReportView = {
   header: SummaryHeaderValues;
   sections: SummaryTextValues;
   otherPolicies: SummaryPolicyLine[];
+  coverageNotes: SummaryCoverageNote[];
   status: SummaryReportStatus;
 };
 
@@ -286,6 +294,7 @@ export function resolveSummaryReport(
     header,
     sections: draft?.sections ?? initialSectionText(payload),
     otherPolicies: payload.auto.otherPolicies,
+    coverageNotes: payload.auto.coverageNotes ?? [],
     status: draft?.status ?? payload.saved?.status ?? "DRAFT",
   };
 }
@@ -520,6 +529,17 @@ export function renderSummaryReportHtml(
         .join("")}</dd>`
     : "";
 
+  const coverageNotes = (view.coverageNotes ?? []).length
+    ? `<dt>Coverage analysis:</dt><dd>${(view.coverageNotes ?? [])
+        .map(
+          (note) =>
+            `<div class="bl-policy">${esc(note.title)}${note.lines
+              .map((line) => `<small>${esc(line).replace(/\n/g, "<br />")}</small>`)
+              .join("")}</div>`
+        )
+        .join("")}</dd>`
+    : "";
+
   const causeInline = (key: "causeOfLossStatement" | "originOfLoss", label: string) => {
     const v = s[key].trim();
     return `<p class="bl-inline"><strong>${esc(label)}:</strong> ${
@@ -541,7 +561,7 @@ export function renderSummaryReportHtml(
     section("FIELD ASSIGNMENT", `<dl>${rowsFor("assignment")}</dl>${bullets(s.assignmentNotes)}`),
     section(
       "COVERAGE",
-      `<dl>${rowsFor("coverage")}<dt>Limits of Liability:</dt><dd class="bl-limits">${limitLines}</dd>${otherPolicies}</dl>`
+      `<dl>${rowsFor("coverage")}<dt>Limits of Liability:</dt><dd class="bl-limits">${limitLines}</dd>${otherPolicies}${coverageNotes}</dl>`
     ),
     section("RISK AND OCCUPANCY DESCRIPTION", paragraphs(s.riskOccupancy)),
     section("INSPECTION", paragraphs(s.inspection)),

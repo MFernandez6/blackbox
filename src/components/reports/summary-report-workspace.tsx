@@ -372,6 +372,27 @@ function SummaryReportForm({
               so no line of coverage is missed.
             </p>
           )}
+          {(payload.auto.coverageNotes ?? []).length ? (
+            <div className="rounded-2xl border border-brand-white/10 p-3">
+              <p className="eyebrow mb-2">Coverage analysis (printed automatically)</p>
+              <ul className="space-y-3 text-sm text-brand-white/85">
+                {(payload.auto.coverageNotes ?? []).map((note, i) => (
+                  <li key={`${note.title}-${i}`} className="break-words">
+                    <span className="text-brand-white">{note.title}</span>
+                    {note.lines.map((line) => (
+                      <span key={line} className="mt-1 block whitespace-pre-wrap text-brand-slate">
+                        {line}
+                      </span>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-xs text-brand-slate">
+              Parse the policy on the claim and the coverage analysis will print here with the limits.
+            </p>
+          )}
         </>
       )}
       {panel("riskOccupancy", "Risk and Occupancy Description", textArea(text("riskOccupancy"), false))}

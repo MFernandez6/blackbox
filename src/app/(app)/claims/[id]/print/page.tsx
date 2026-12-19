@@ -6,15 +6,24 @@ import {
   LOSS_TYPE_LABELS,
   STATUS_LABELS,
   PAYMENT_TYPE_LABELS,
+  POLICY_LINE_LABELS,
 } from "@/lib/claims/labels";
+import { parseLimitsJson } from "@/lib/policy-extraction";
 import { formatCurrency, projectedContingencyFee } from "@/lib/utils";
 import { StatusBadge } from "@/components/claims/status-badge";
 import { ClaimPrintActions } from "@/components/claims/claim-print-actions";
 
 export const dynamic = "force-dynamic";
 
+/** @db.Date values are UTC midnights. Format the calendar day, not the local clock. */
 function fmtDate(value: Date | null | undefined): string {
-  return value ? format(value, "MMM d, yyyy") : "—";
+  if (!value) return "—";
+  const [year, month, day] = value.toISOString().slice(0, 10).split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 export default async function ClaimPrintPage({
@@ -31,6 +40,11 @@ export default async function ClaimPrintPage({
       claimants: { orderBy: { isPrimaryContact: "desc" } },
       assignedAdjuster: { select: { name: true } },
       payments: { orderBy: { date: "desc" } },
+      policies: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
+      contentsItems: {
+        where: { confirmed: true },
+        orderBy: [{ room: "asc" }, { createdAt: "asc" }],
+      },
     },
   });
 
@@ -95,7 +109,7 @@ export default async function ClaimPrintPage({
           <PrintField label="Loss Type" value={LOSS_TYPE_LABELS[claim.lossType]} />
           <PrintField
             label="Date of Loss"
-            value={format(claim.dateOfLoss, "MMM d, yyyy")}
+            value={fmtDate(claim.dateOfLoss)}
             mono
           />
           <PrintField label="Status" value={STATUS_LABELS[claim.status]} />
@@ -208,6 +222,114 @@ export default async function ClaimPrintPage({
             </p>
           </div>
         ) : null}
+        {claim.coverageAnalysis ? (
+          <div className="mt-3">
+            <p className="eyebrow mb-1">Coverage analysis</p>
+            <p className="whitespace-pre-wrap text-sm text-brand-white/90">
+              {claim.coverageAnalysis}
+            </p>
+          </div>
+        ) : null}
+        {claim.policies.length ? (
+          <div className="mt-4 space-y-4">
+            <p className="eyebrow">Parsed policies</p>
+            {claim.policies.map((policy) => {
+              const limits = parseLimitsJson(policy.limits).filter((limit) => limit.amount !== null);
+              return (
+                <div key={policy.id} className="border border-brand-white/10 p-3">
+                  <p className="text-sm text-brand-white">
+                    {policy.label || POLICY_LINE_LABELS[policy.line]}
+                    {policy.isPrimary ? " · Primary" : ""}
+                  </p>
+                  <p className="mt-1 text-sm text-brand-slate">
+                    {[
+                      policy.carrierName,
+                      policy.policyNumber ? `Policy ${policy.policyNumber}` : null,
+                      policy.namedInsured ? `Named insured ${policy.namedInsured}` : null,
+                      policy.effectiveDate ? `Effective ${fmtDate(policy.effectiveDate)}` : null,
+                      policy.expirationDate ? `Expires ${fmtDate(policy.expirationDate)}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "Policy details pending"}
+                  </p>
+                  {limits.length ? (
+                    <ul className="mt-2 space-y-1 text-sm text-brand-white/90">
+                      {limits.map((limit) => (
+                        <li key={`${policy.id}-${limit.key}`}>
+                          {limit.label}: {formatCurrency(String(limit.amount))}
+                          {limit.notes ? ` (${limit.notes})` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {policy.deductibleNotes ? (
+                    <p className="mt-2 whitespace-pre-wrap text-sm text-brand-white/90">
+                      Deductible: {policy.deductibleNotes}
+                    </p>
+                  ) : null}
+                  {policy.endorsements ? (
+                    <p className="mt-2 whitespace-pre-wrap text-sm text-brand-white/90">
+                      Endorsements: {policy.endorsements}
+                    </p>
+                  ) : null}
+                  {policy.exclusions ? (
+                    <p className="mt-2 whitespace-pre-wrap text-sm text-brand-white/90">
+                      Exclusions: {policy.exclusions}
+                    </p>
+                  ) : null}
+                  {policy.analysis ? (
+                    <p className="mt-2 whitespace-pre-wrap text-sm text-brand-white/90">
+                      {policy.analysis}
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+      </section>
+
+      <section>
+        <p className="eyebrow mb-3">Contents inventory</p>
+        {claim.contentsItems.length === 0 ? (
+          <p className="text-sm text-brand-slate">No confirmed contents lines on file.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-brand-white/10 text-left">
+                <th className="py-2 font-sans text-[10px] font-bold uppercase tracking-[0.2em] text-brand-slate">
+                  Room
+                </th>
+                <th className="py-2 font-sans text-[10px] font-bold uppercase tracking-[0.2em] text-brand-slate">
+                  Item
+                </th>
+                <th className="py-2 text-right font-sans text-[10px] font-bold uppercase tracking-[0.2em] text-brand-slate">
+                  Qty
+                </th>
+                <th className="py-2 text-right font-sans text-[10px] font-bold uppercase tracking-[0.2em] text-brand-slate">
+                  Confirmed unit cost
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {claim.contentsItems.map((item) => (
+                <tr key={item.id} className="border-b border-brand-white/10 last:border-0">
+                  <td className="py-2 text-brand-white">{item.room}</td>
+                  <td className="py-2 text-brand-white">
+                    {item.itemName}
+                    {item.brand || item.modelNumber
+                      ? ` · ${[item.brand, item.modelNumber].filter(Boolean).join(" ")}`
+                      : ""}
+                  </td>
+                  <td className="py-2 text-right font-mono text-xs text-brand-slate">{item.quantity}</td>
+                  <td className="py-2 text-right font-mono text-xs">
+                    {formatCurrency(item.confirmedUnitCost?.toString())}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
 
       <section>
@@ -227,7 +349,7 @@ export default async function ClaimPrintPage({
           />
           <PrintField label="Report Created" value={fmtDate(claim.reportCreatedDate)} mono />
           <PrintField label="Estimate Sent" value={fmtDate(claim.estimateSentDate)} mono />
-          <PrintField label="File Opened" value={fmtDate(claim.createdAt)} mono />
+          <PrintField label="File Opened" value={format(claim.createdAt, "MMM d, yyyy")} mono />
         </dl>
       </section>
 
@@ -308,7 +430,7 @@ export default async function ClaimPrintPage({
               {claim.payments.map((p) => (
                 <tr key={p.id} className="border-b border-brand-white/10 last:border-0">
                   <td className="py-2 font-mono text-xs text-brand-slate">
-                    {format(p.date, "yyyy-MM-dd")}
+                    {p.date.toISOString().slice(0, 10)}
                   </td>
                   <td className="py-2 text-brand-white">
                     {PAYMENT_TYPE_LABELS[p.type]}

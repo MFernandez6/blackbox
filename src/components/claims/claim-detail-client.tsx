@@ -66,6 +66,8 @@ const DocumentsVaultClient = dynamic(
   { loading: tabFallback }
 );
 import { NextDocumentCard } from "@/components/claims/next-document-card";
+import { ClaimReminders } from "@/components/claims/claim-reminders";
+import { claimReminders } from "@/lib/claims/reminders";
 import { StatusBadge } from "@/components/claims/status-badge";
 import { GoogleMapsButton } from "@/components/claims/google-maps-button";
 import { ClaimField } from "@/components/claims/claim-field";
@@ -117,6 +119,7 @@ type Props = {
   role: AdjusterRole;
   initialTab?: string;
   letterUrl: string;
+  remindersAt: string;
 };
 
 export function ClaimDetailClient({
@@ -125,6 +128,7 @@ export function ClaimDetailClient({
   role,
   initialTab,
   letterUrl,
+  remindersAt,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -168,6 +172,25 @@ export function ClaimDetailClient({
           : "Add settlement, demand, or estimate to see dollars";
 
   const workspace = { claim, adjusters, role, editable };
+  const reminders = claimReminders(
+    {
+      claimNumber: claim.claimNumber,
+      isCatClaim: claim.isCatClaim,
+      contractExecutedDate: claim.compliance.contractExecutedDate,
+      contractSentToInsurerDate: claim.compliance.contractSentToInsurerDate,
+      contractCancelledDate: claim.compliance.contractCancelledDate,
+      scheduledAppointmentDate: claim.scheduledAppointmentDate,
+      lossInspectedDate: claim.lossInspectedDate,
+      estimateSentDate: claim.estimateSentDate,
+      certifiedPolicyRequestedDate: claim.reportDetails.certifiedPolicyRequestedDate,
+      dateOfLoss: claim.dateOfLoss,
+      claimReportedDate: claim.compliance.claimReportedDate,
+      isReopenedClaim: claim.compliance.isReopenedClaim,
+      status: claim.status,
+      tasks: claim.tasks,
+    },
+    new Date(remindersAt)
+  );
 
   function setTab(next: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -362,6 +385,8 @@ export function ClaimDetailClient({
           </p>
         </div>
       ) : null}
+
+      <ClaimReminders reminders={reminders} now={remindersAt} />
 
       <NextDocumentCard
         claimId={claim.id}

@@ -8,6 +8,7 @@ import {
   type DashboardClaimRow,
 } from "@/components/claims/dashboard-client";
 import { DashboardMyWork } from "@/components/claims/dashboard-my-work";
+import { claimReminders } from "@/lib/claims/reminders";
 import { DashboardSkeleton } from "@/components/claims/dashboard-skeleton";
 
 export const dynamic = "force-dynamic";
@@ -127,6 +128,7 @@ async function DashboardData({ searchParams }: { searchParams: SearchParams }) {
     myTasks,
     assignedClaims,
     openClaimsForWork,
+    openTasks,
     recentNotes,
     recentClaims,
   ] = await Promise.all([
@@ -201,6 +203,35 @@ async function DashboardData({ searchParams }: { searchParams: SearchParams }) {
         initialContactDate: true,
         estimateCreatedDate: true,
         estimateSentDate: true,
+        lossInspectedDate: true,
+        dateOfLoss: true,
+        isCatClaim: true,
+        contractExecutedDate: true,
+        contractSentToInsurerDate: true,
+        contractCancelledDate: true,
+        certifiedPolicyRequestedDate: true,
+        claimReportedDate: true,
+        isReopenedClaim: true,
+      },
+    }),
+    prisma.claimTask.findMany({
+      where: {
+        status: { in: ["OPEN", "IN_PROGRESS"] },
+        dueDate: { not: null },
+        claim: {
+          ...scopeWhere,
+          status: { in: OPEN_STATUSES },
+        },
+      },
+      orderBy: { dueDate: "asc" },
+      take: 80,
+      select: {
+        id: true,
+        claimId: true,
+        title: true,
+        description: true,
+        status: true,
+        dueDate: true,
       },
     }),
     prisma.claimNote.findMany({
@@ -280,6 +311,53 @@ async function DashboardData({ searchParams }: { searchParams: SearchParams }) {
       }
       return rows;
     })
+    .slice(0, 8);
+
+  const tasksByClaim = new Map<string, typeof openTasks>();
+  for (const task of openTasks) {
+    const list = tasksByClaim.get(task.claimId) ?? [];
+    list.push(task);
+    tasksByClaim.set(task.claimId, list);
+  }
+  const dueReminders = openClaimsForWork
+    .flatMap((c) =>
+      claimReminders(
+        {
+          claimNumber: c.claimNumber,
+          isCatClaim: c.isCatClaim,
+          contractExecutedDate: c.contractExecutedDate?.toISOString() ?? null,
+          contractSentToInsurerDate: c.contractSentToInsurerDate?.toISOString() ?? null,
+          contractCancelledDate: c.contractCancelledDate?.toISOString() ?? null,
+          scheduledAppointmentDate: c.scheduledAppointmentDate?.toISOString() ?? null,
+          lossInspectedDate: c.lossInspectedDate?.toISOString() ?? null,
+          estimateSentDate: c.estimateSentDate?.toISOString() ?? null,
+          certifiedPolicyRequestedDate: c.certifiedPolicyRequestedDate?.toISOString() ?? null,
+          dateOfLoss: c.dateOfLoss.toISOString(),
+          claimReportedDate: c.claimReportedDate?.toISOString() ?? null,
+          isReopenedClaim: c.isReopenedClaim,
+          status: c.status,
+          tasks: (tasksByClaim.get(c.id) ?? []).map((task) => ({
+            id: task.id,
+            title: task.title,
+            description: task.description,
+            status: task.status,
+            dueDate: task.dueDate?.toISOString() ?? null,
+          })),
+        },
+        today
+      )
+        .filter((reminder) => !reminder.key.startsWith("task:"))
+        .map((reminder) => ({
+          claimId: c.id,
+          claimNumber: c.claimNumber,
+          title: reminder.title,
+          detail: reminder.detail,
+          dueDate: reminder.dueDate,
+          recommended: reminder.tone === "recommended",
+          statutory: reminder.tone === "statutory",
+        }))
+    )
+    .sort((a, b) => (a.dueDate ?? "9999-99-99").localeCompare(b.dueDate ?? "9999-99-99"))
     .slice(0, 8);
 
   function fileTitle(claim: {
@@ -367,6 +445,7 @@ async function DashboardData({ searchParams }: { searchParams: SearchParams }) {
           claimNumber: t.claim.claimNumber,
         }))}
         overdueDates={overdueDates}
+        due={dueReminders}
         notes={recentNotes.map((n) => ({
           id: n.id,
           body: n.body,

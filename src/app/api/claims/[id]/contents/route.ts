@@ -216,7 +216,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   let confirmedUnitCost: number | undefined;
   if (body.confirmed) {
     const cost = unit ?? (existing.listedPrice ? Number(existing.listedPrice) : null);
-    if (cost === null || !Number.isFinite(cost) || cost < 0 || cost > 1_000_000) {
+    if (cost === null || !Number.isFinite(cost) || cost <= 0 || cost > 1_000_000) {
       return NextResponse.json({ error: "Enter a unit cost before confirming the line." }, { status: 422 });
     }
     confirmedUnitCost = Math.round(cost * 100) / 100;

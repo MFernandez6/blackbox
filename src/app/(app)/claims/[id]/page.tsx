@@ -358,6 +358,7 @@ async function ClaimDetailDataLoader({
       role={session.user.role}
       initialTab={tab}
       letterUrl={blackletterAppUrl() ?? "http://localhost:3004"}
+      remindersAt={new Date().toISOString()}
     />
   );
 }

@@ -90,7 +90,7 @@ export function coerceContentsIdentification(raw: unknown): ContentsIdentificati
   const quantity = Number.isFinite(qty) ? Math.min(999, Math.max(1, Math.round(qty))) : 1;
   const price = typeof o.listedPrice === "number" ? o.listedPrice : Number(o.listedPrice);
   const listedPrice =
-    Number.isFinite(price) && price >= 0 && price <= 1_000_000 ? Math.round(price * 100) / 100 : null;
+    Number.isFinite(price) && price > 0 && price <= 1_000_000 ? Math.round(price * 100) / 100 : null;
   const productUrl = httpsUrl(o.productUrl);
   return {
     itemName,

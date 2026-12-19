@@ -229,7 +229,55 @@ function buildAuto(claim: SummaryClaim): SummaryReportAuto {
   sections.ale = aleDraft(claim, header.coverageD);
   sections.subrogation = claim.subrogationNotes?.trim() ?? "";
 
-  return { header, sections, otherPolicies };
+  return { header, sections, otherPolicies, coverageNotes: parsedCoverageNotes(claim) };
+}
+
+function parsedCoverageNotes(claim: SummaryClaim): SummaryReportAuto["coverageNotes"] {
+  const notes: SummaryReportAuto["coverageNotes"] = [];
+  const seen = new Set<string>();
+  const remember = (value: string | null | undefined) => {
+    const text = value?.trim();
+    if (!text) return false;
+    const key = text.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  };
+
+  for (const policy of claim.policies) {
+    const lines: string[] = [];
+    const identity = [
+      policy.carrierName?.trim(),
+      policy.policyNumber ? `Policy ${policy.policyNumber}` : "",
+      policy.namedInsured ? `Named insured ${policy.namedInsured}` : "",
+      policy.effectiveDate ? `Effective ${shortDate(policy.effectiveDate)}` : "",
+      policy.expirationDate ? `Expires ${shortDate(policy.expirationDate)}` : "",
+    ].filter(Boolean);
+    if (identity.length) lines.push(identity.join(" · "));
+    for (const limit of parseLimitsJson(policy.limits)) {
+      if (limit.amount === null) continue;
+      const note = limit.notes?.trim();
+      lines.push(`${limit.label}: ${money(limit.amount)}${note ? ` (${note})` : ""}`);
+    }
+    if (remember(policy.deductibleNotes)) lines.push(`Deductible: ${policy.deductibleNotes!.trim()}`);
+    if (remember(policy.endorsements)) lines.push(`Endorsements: ${policy.endorsements!.trim()}`);
+    if (remember(policy.exclusions)) lines.push(`Exclusions: ${policy.exclusions!.trim()}`);
+    if (remember(policy.analysis)) lines.push(policy.analysis!.trim());
+    if (!lines.length) continue;
+    notes.push({
+      title: policy.label || POLICY_LINE_LABELS[policy.line],
+      lines,
+    });
+  }
+
+  const fileLines: string[] = [];
+  if (remember(claim.coverageAnalysis)) fileLines.push(claim.coverageAnalysis!.trim());
+  if (remember(claim.policyEndorsements)) fileLines.push(`Endorsements: ${claim.policyEndorsements!.trim()}`);
+  if (remember(claim.policyExclusions)) fileLines.push(`Exclusions: ${claim.policyExclusions!.trim()}`);
+  if (fileLines.length) {
+    notes.push({ title: "Policy on file", lines: fileLines });
+  }
+  return notes;
 }
 
 function sentence(text: string): string {
