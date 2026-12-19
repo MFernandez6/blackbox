@@ -33,6 +33,24 @@ export function ReportsTab({
       <section className="rounded-2xl border border-brand-gold/15 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
+            <p className="eyebrow">Status Report</p>
+            <p className="mt-2 font-serif text-lg text-brand-white">Status Report</p>
+            <p className="mt-1 text-sm text-brand-slate">
+              Snapshot of the file as it stands today, including the settlement range when one has
+              been generated. Use this before the claim is ready for the final summary report.
+            </p>
+          </div>
+          <div className="flex w-full flex-col gap-2 sm:w-auto">
+            <Button asChild size="sm" variant="solid">
+              <Link href={`/claims/${claim.id}/status-report`}>Open status report</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-brand-gold/15 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
             <p className="eyebrow">Summary Report</p>
             <p className="mt-2 font-serif text-lg text-brand-white">Summary Report</p>
             <p className="mt-1 text-sm text-brand-slate">

@@ -13,6 +13,7 @@ import type { CarrierExpertInput } from "@/lib/schemas/claim";
 import { parseLimitsJson } from "@/lib/policy-extraction";
 import { blackletterAppUrl } from "@/lib/integrations/blackletter";
 import { coerceSettlementEstimate } from "@/lib/claims/settlement-estimate";
+import { coerceEstimatePrep } from "@/lib/claims/estimate-prep";
 import { loadFirmHistory } from "@/lib/claims/firm-history";
 import { loadSummaryReportPayload } from "@/lib/reports/summary-report-server";
 import { resolveSummaryReport, summaryReportChecklist } from "@/lib/reports/summary-report";
@@ -170,6 +171,7 @@ async function ClaimDetailDataLoader({
     settlementDate: isoDate(claim.settlementDate),
     settlementNotes: claim.settlementNotes,
     settlementEstimate: coerceSettlementEstimate(claim.settlementEstimate),
+    estimatePrep: claim.estimatePrep ? coerceEstimatePrep(claim.estimatePrep) : null,
     firmHistory,
     isCatClaim: claim.isCatClaim,
     contingencyFeePercent: claim.contingencyFeePercent.toString(),

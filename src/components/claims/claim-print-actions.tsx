@@ -7,26 +7,36 @@ import { Button } from "@/components/ui/button";
 type Props = {
   children: React.ReactNode;
   claimNumber?: string;
+  eyebrow?: string;
+  hint?: string;
+  backHref?: string;
 };
 
-export function ClaimPrintActions({ children, claimNumber }: Props) {
+export function ClaimPrintActions({
+  children,
+  claimNumber,
+  eyebrow = "Demand Packet",
+  hint,
+  backHref,
+}: Props) {
   const params = useParams();
   const claimId = typeof params?.id === "string" ? params.id : "";
+  const back = backHref ?? (claimId ? `/claims/${claimId}?tab=demand` : "");
 
   return (
     <div className="print-sheet space-y-6">
       <div className="no-print flex flex-wrap items-center justify-between gap-4 border-b border-brand-white/10 pb-4">
         <div>
-          <p className="eyebrow">Demand Packet</p>
+          <p className="eyebrow">{eyebrow}</p>
           <p className="mt-1 text-sm text-brand-slate">
-            Use Print → Save as PDF for a downloadable packet
+            {hint ?? "Use Print → Save as PDF for a downloadable packet"}
             {claimNumber ? ` (${claimNumber})` : ""}.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {claimId ? (
+          {back ? (
             <Button asChild size="sm" variant="outline">
-              <Link href={`/claims/${claimId}?tab=demand`}>Back to File</Link>
+              <Link href={back}>Back to File</Link>
             </Button>
           ) : null}
           <Button size="sm" variant="solid" onClick={() => window.print()}>

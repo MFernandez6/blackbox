@@ -257,6 +257,9 @@ model Claim {
   /// Claude settlement benchmark (county / state / national market data, not firm history)
   settlementEstimate     Json?
   settlementEstimateAt   DateTime?
+  /// Xactimate prep: rooms, dimensions, and justified line items. Not the official estimate.
+  estimatePrep           Json?
+  estimatePrepAt         DateTime?
   /// True when loss arises from a declared catastrophe / emergency event
   isCatClaim             Boolean     @default(false)
   /// Fla. Stat. § 626.854(11) — fee cap inputs

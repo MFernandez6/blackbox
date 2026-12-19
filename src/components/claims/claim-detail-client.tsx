@@ -61,6 +61,10 @@ const ContentsTab = dynamic(
   () => import("@/components/claims/tabs/contents-tab").then((m) => m.ContentsTab),
   { loading: tabFallback }
 );
+const EstimateTab = dynamic(
+  () => import("@/components/claims/tabs/estimate-tab").then((m) => m.EstimateTab),
+  { loading: tabFallback }
+);
 const DocumentsVaultClient = dynamic(
   () => import("@/components/claims/documents-vault-client").then((m) => m.DocumentsVaultClient),
   { loading: tabFallback }
@@ -97,6 +101,7 @@ const TABS = [
   { id: "overview", label: "Overview" },
   { id: "strategy", label: "Coverage Strategy" },
   { id: "contents", label: "Contents" },
+  { id: "estimate", label: "Estimate" },
   { id: "reports", label: "Reports" },
   { id: "contacts", label: "Contacts / People" },
   { id: "tasks", label: "Tasks" },
@@ -411,6 +416,9 @@ export function ClaimDetailClient({
         </TabsContent>
         <TabsContent value="contents">
           <ContentsTab claimId={claim.id} editable={editable && !claim.isArchived} />
+        </TabsContent>
+        <TabsContent value="estimate">
+          <EstimateTab {...workspace} editable={editable && !claim.isArchived} />
         </TabsContent>
         <TabsContent value="reports">
           <ReportsTab {...workspace} letterUrl={letterUrl} />
