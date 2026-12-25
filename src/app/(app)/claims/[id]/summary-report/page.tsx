@@ -28,7 +28,8 @@ export default async function SummaryReportPage({
   }
 
   const lang = parseReportLang(searchParams.lang);
-  const payload = lang === "es" ? await translateSummaryPayload(raw) : raw;
+  const translated = lang === "es" ? await translateSummaryPayload(raw) : { payload: raw, ok: true };
+  const payload = translated.payload;
   const letter = blackletterAppUrl();
 
   return (
@@ -39,6 +40,7 @@ export default async function SummaryReportPage({
       siblingHref={letter ? `${letter}/claims/${payload.claim.id}/summary-report` : undefined}
       siblingLabel="Open in BLACKLETTER"
       lang={lang}
+      translationFailed={lang === "es" && !translated.ok}
     />
   );
 }

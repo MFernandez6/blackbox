@@ -45,7 +45,9 @@ export function ReportsTab({
               <Link href={`/claims/${claim.id}/status-report`}>Open status report</Link>
             </Button>
             <Button asChild size="sm" variant="outline">
-              <Link href={`/claims/${claim.id}/status-report?lang=es`}>Informe en español</Link>
+              <Link href={`/claims/${claim.id}/status-report?lang=es`} prefetch={false}>
+                Informe en español
+              </Link>
             </Button>
           </div>
         </div>
@@ -80,7 +82,9 @@ export function ReportsTab({
               <Link href={reportHref}>{report.saved ? "Open report" : "Start report"}</Link>
             </Button>
             <Button asChild size="sm" variant="outline">
-              <Link href={`${reportHref}?lang=es`}>Informe resumen en español</Link>
+              <Link href={`${reportHref}?lang=es`} prefetch={false}>
+                Informe resumen en español
+              </Link>
             </Button>
             <Button asChild size="sm" variant="outline">
               <a

@@ -23,7 +23,7 @@ import {
   STATUS_LABELS_ES,
   STATUS_REPORT_COPY,
 } from "@/lib/reports/report-language";
-import { translateToLatinSpanish } from "@/lib/ai/translate-report";
+import { translateReportParts } from "@/lib/ai/translate-report";
 import { buildCoverageStrategy, STANCE_LABEL } from "@/lib/claims/coverage-strategy";
 import type { ClaimPolicyDetail } from "@/components/claims/claim-detail-types";
 
@@ -152,8 +152,9 @@ export default async function StatusReportPage({
   let inspectionAttendees = claim.inspectionAttendees ?? "";
   let taskText = claim.tasks.map((task) => task.title).join("\n");
 
+  let translationFailed = false;
   if (lang === "es") {
-    const translated = await translateToLatinSpanish({
+    const translated = await translateReportParts({
       lossDescription: lossDescription ?? "",
       coverageAnalysis,
       settlementBasis,
@@ -172,23 +173,24 @@ export default async function StatusReportPage({
       inspectionAttendees,
       taskText,
     });
-    lossDescription = translated.lossDescription || lossDescription;
-    coverageAnalysis = translated.coverageAnalysis || coverageAnalysis;
-    settlementBasis = translated.settlementBasis || settlementBasis;
-    settlementPoints = translated.settlementPoints || settlementPoints;
-    settlementCaveats = translated.settlementCaveats || settlementCaveats;
-    strategyText = translated.strategyText || strategyText;
-    strategyAside = translated.strategyAside || strategyAside;
-    notesText = translated.notesText || notesText;
-    exclusions = translated.exclusions || exclusions;
-    endorsements = translated.endorsements || endorsements;
-    dwellingType = translated.dwellingType || dwellingType;
-    constructionType = translated.constructionType || constructionType;
-    roofCovering = translated.roofCovering || roofCovering;
-    occupancy = translated.occupancy || occupancy;
-    originOfLoss = translated.originOfLoss || originOfLoss;
-    inspectionAttendees = translated.inspectionAttendees || inspectionAttendees;
-    taskText = translated.taskText || taskText;
+    translationFailed = !translated.ok;
+    lossDescription = translated.values.lossDescription || lossDescription;
+    coverageAnalysis = translated.values.coverageAnalysis || coverageAnalysis;
+    settlementBasis = translated.values.settlementBasis || settlementBasis;
+    settlementPoints = translated.values.settlementPoints || settlementPoints;
+    settlementCaveats = translated.values.settlementCaveats || settlementCaveats;
+    strategyText = translated.values.strategyText || strategyText;
+    strategyAside = translated.values.strategyAside || strategyAside;
+    notesText = translated.values.notesText || notesText;
+    exclusions = translated.values.exclusions || exclusions;
+    endorsements = translated.values.endorsements || endorsements;
+    dwellingType = translated.values.dwellingType || dwellingType;
+    constructionType = translated.values.constructionType || constructionType;
+    roofCovering = translated.values.roofCovering || roofCovering;
+    occupancy = translated.values.occupancy || occupancy;
+    originOfLoss = translated.values.originOfLoss || originOfLoss;
+    inspectionAttendees = translated.values.inspectionAttendees || inspectionAttendees;
+    taskText = translated.values.taskText || taskText;
   }
 
   const statusLabel = lang === "es" ? STATUS_LABELS_ES[claim.status] : STATUS_LABELS[claim.status];
@@ -225,6 +227,11 @@ export default async function StatusReportPage({
         es: `/claims/${claim.id}/status-report?lang=es`,
       }}
     >
+      {translationFailed ? (
+        <p className="no-print rounded-2xl border border-brand-gold/20 px-4 py-3 text-sm text-brand-slate">
+          No se pudo completar la traducción al español. El texto del expediente se muestra en inglés.
+        </p>
+      ) : null}
       <div className="border-b border-brand-white/10 pb-4">
         <p className="eyebrow">{copy.eyebrow}</p>
         <h1 className="mt-2 font-serif text-2xl text-brand-gold">{claim.claimNumber}</h1>

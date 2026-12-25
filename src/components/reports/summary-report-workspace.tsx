@@ -35,6 +35,7 @@ type Props = {
   siblingHref?: string;
   siblingLabel?: string;
   lang?: ReportLang;
+  translationFailed?: boolean;
 };
 
 type Mode = "preview" | "edit";
@@ -46,6 +47,7 @@ export function SummaryReportWorkspace({
   siblingHref,
   siblingLabel,
   lang = "en",
+  translationFailed = false,
 }: Props) {
   const router = useRouter();
   const canWrite = editable && !payload.claim.isArchived;
@@ -158,10 +160,14 @@ export function SummaryReportWorkspace({
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-end">
             <Button asChild size="sm" variant={lang === "en" ? "solid" : "outline"}>
-              <Link href={`/claims/${payload.claim.id}/summary-report`}>English</Link>
+              <Link href={`/claims/${payload.claim.id}/summary-report`} prefetch={false}>
+                English
+              </Link>
             </Button>
             <Button asChild size="sm" variant={lang === "es" ? "solid" : "outline"}>
-              <Link href={`/claims/${payload.claim.id}/summary-report?lang=es`}>Español</Link>
+              <Link href={`/claims/${payload.claim.id}/summary-report?lang=es`} prefetch={false}>
+                Español
+              </Link>
             </Button>
             <Button asChild size="sm" variant="outline">
               <Link href={backHref}>Back to File</Link>
@@ -194,6 +200,11 @@ export function SummaryReportWorkspace({
         </div>
 
         {error ? <ErrorBanner message={error} onDismiss={() => setError("")} /> : null}
+        {translationFailed ? (
+          <p className="no-print rounded-2xl border border-brand-gold/20 px-4 py-3 text-sm text-brand-slate">
+            No se pudo completar la traducción al español. El texto del expediente se muestra en inglés.
+          </p>
+        ) : null}
 
         <div className="rounded-2xl border border-brand-gold/15 p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

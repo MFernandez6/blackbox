@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema } from "@/lib/schemas/claim";
 import { establishSuiteSession } from "@/lib/suite-client";
+import { safeCallbackPath } from "@/lib/suite-cookie";
 import type { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +30,7 @@ export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const reason = searchParams.get("reason");
+  const callbackUrl = safeCallbackPath(searchParams.get("callbackUrl"), "/dashboard");
   const [error, setError] = useState("");
   const [needsOtp, setNeedsOtp] = useState(false);
   const [otp, setOtp] = useState("");
@@ -58,7 +60,7 @@ export default function LoginForm() {
       return;
     }
     await establishSuiteSession();
-    router.push("/dashboard");
+    router.push(callbackUrl);
     router.refresh();
   }
 

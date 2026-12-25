@@ -51,10 +51,14 @@ export function ClaimPrintActions({
           {languageHrefs ? (
             <>
               <Button asChild size="sm" variant={lang === "en" ? "solid" : "outline"}>
-                <Link href={languageHrefs.en}>{copy.english}</Link>
+                <Link href={languageHrefs.en} prefetch={false}>
+                  {copy.english}
+                </Link>
               </Button>
               <Button asChild size="sm" variant={lang === "es" ? "solid" : "outline"}>
-                <Link href={languageHrefs.es}>{copy.spanish}</Link>
+                <Link href={languageHrefs.es} prefetch={false}>
+                  {copy.spanish}
+                </Link>
               </Button>
             </>
           ) : null}
