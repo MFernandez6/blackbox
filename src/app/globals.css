@@ -158,28 +158,39 @@
 }
 
 @media print {
-  header,
-  .no-print {
+  .no-print,
+  header.no-print {
     display: none !important;
   }
 
+  html,
   body {
     background: white !important;
+    background-image: none !important;
+    color: black !important;
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-sheet,
+  .print-sheet .text-brand-white,
+  .print-sheet .text-brand-white\/90,
+  .print-sheet .text-brand-white\/85,
+  .print-sheet .text-brand-white\/80,
+  .print-sheet .text-brand-gold,
+  .print-sheet .text-brand-slate,
+  .print-sheet .eyebrow {
     color: black !important;
   }
 
   .print-sheet {
-    color: black !important;
+    background: white !important;
+    box-shadow: none !important;
   }
 
-  .print-sheet .text-brand-white,
-  .print-sheet .text-brand-white\/90,
-  .print-sheet .text-brand-gold,
-  .print-sheet .text-brand-slate {
-    color: black !important;
-  }
-
-  .print-sheet .border-brand-white\/10 {
+  .print-sheet .border-brand-white\/10,
+  .print-sheet .border-b {
     border-color: rgba(0, 0, 0, 0.2) !important;
   }
 

@@ -13,21 +13,35 @@ import { coerceSettlementEstimate } from "@/lib/claims/settlement-estimate";
 import { parseLimitsJson } from "@/lib/policy-extraction";
 import { formatCurrency } from "@/lib/utils";
 import { ClaimPrintActions } from "@/components/claims/claim-print-actions";
+import {
+  CONTACT_KIND_LABELS_ES,
+  DOC_TYPE_LABELS_ES,
+  LOSS_TYPE_LABELS_ES,
+  parseReportLang,
+  PAYMENT_TYPE_LABELS_ES,
+  POLICY_LINE_LABELS_ES,
+  STATUS_LABELS_ES,
+  STATUS_REPORT_COPY,
+} from "@/lib/reports/report-language";
+import { translateToLatinSpanish } from "@/lib/ai/translate-report";
+import { buildCoverageStrategy, STANCE_LABEL } from "@/lib/claims/coverage-strategy";
+import type { ClaimPolicyDetail } from "@/components/claims/claim-detail-types";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
-function day(value: Date | null | undefined): string {
+function day(value: Date | null | undefined, lang: "en" | "es"): string {
   if (!value) return "—";
   const [year, month, date] = value.toISOString().slice(0, 10).split("-").map(Number);
-  return new Date(year, month - 1, date).toLocaleDateString("en-US", {
+  return new Date(year, month - 1, date).toLocaleDateString(lang === "es" ? "es-419" : "en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
 }
 
-function todayLabel(): string {
-  return new Date().toLocaleDateString("en-US", {
+function todayLabel(lang: "en" | "es"): string {
+  return new Date().toLocaleDateString(lang === "es" ? "es-419" : "en-US", {
     timeZone: "America/New_York",
     month: "long",
     day: "numeric",
@@ -35,15 +49,17 @@ function todayLabel(): string {
   });
 }
 
-function yesNo(value: boolean | null | undefined): string {
-  if (value === true) return "Yes";
-  if (value === false) return "No";
-  return "—";
-}
-
-export default async function StatusReportPage({ params }: { params: { id: string } }) {
+export default async function StatusReportPage({
+  params,
+  searchParams,
+}: {
+  params: { id: string };
+  searchParams: { lang?: string };
+}) {
   const session = await getSession();
   if (!session) redirect("/login");
+  const lang = parseReportLang(searchParams.lang);
+  const copy = STATUS_REPORT_COPY[lang];
 
   const claim = await prisma.claim.findUnique({
     where: { id: params.id },
@@ -70,111 +86,310 @@ export default async function StatusReportPage({ params }: { params: { id: strin
     .filter((p) => p.type !== "FEE")
     .reduce((sum, p) => sum + Number(p.amount), 0);
 
+  const policies: ClaimPolicyDetail[] = claim.policies.map((policy) => ({
+    id: policy.id,
+    line: policy.line,
+    label: policy.label,
+    policyNumber: policy.policyNumber,
+    carrierName: policy.carrierName,
+    namedInsured: policy.namedInsured,
+    effectiveDate: policy.effectiveDate?.toISOString() ?? null,
+    expirationDate: policy.expirationDate?.toISOString() ?? null,
+    limits: parseLimitsJson(policy.limits),
+    deductibleNotes: policy.deductibleNotes,
+    exclusions: policy.exclusions,
+    endorsements: policy.endorsements,
+    analysis: policy.analysis,
+    premium: policy.premium?.toString() ?? null,
+    documentId: policy.documentId,
+    parsedAt: policy.parsedAt?.toISOString() ?? null,
+    isPrimary: policy.isPrimary,
+  }));
+
+  const strategy = buildCoverageStrategy(
+    {
+      lossType: claim.lossType,
+      lossDescription: claim.lossDescription,
+      carrierName: claim.carrierName,
+      policyNumber: claim.policyNumber,
+      coverageALimit: claim.coverageALimit?.toString() ?? null,
+      coverageBLimit: claim.coverageBLimit?.toString() ?? null,
+      coverageCLimit: claim.coverageCLimit?.toString() ?? null,
+      coverageDLimit: claim.coverageDLimit?.toString() ?? null,
+      policyExclusions: claim.policyExclusions,
+      policyEndorsements: claim.policyEndorsements,
+      coverageAnalysis: claim.coverageAnalysis,
+      policyParsedAt: claim.policyParsedAt?.toISOString() ?? null,
+      policies,
+    },
+    true
+  );
+
+  const analysisText = [
+    claim.coverageAnalysis,
+    ...claim.policies.map((policy) => policy.analysis).filter(Boolean),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  let lossDescription = claim.lossDescription;
+  let coverageAnalysis = analysisText;
+  let settlementBasis = estimate?.basis ?? "";
+  let settlementPoints = estimate?.negotiationPoints.join("\n") ?? "";
+  let settlementCaveats = estimate?.caveats.join("\n") ?? "";
+  let strategyText = strategy.plays
+    .map((play) => `${play.coverage}: ${play.title} · ${STANCE_LABEL[play.stance]}. ${play.summary}`)
+    .join("\n");
+  let strategyAside = strategy.aside ?? "";
+  let notesText = claim.notes.map((note) => note.body).join("\n\n");
+  let exclusions = claim.policyExclusions ?? "";
+  let endorsements = claim.policyEndorsements ?? "";
+  let dwellingType = claim.dwellingType ?? "";
+  let constructionType = claim.constructionType ?? "";
+  let roofCovering = claim.roofCovering ?? "";
+  let occupancy = claim.occupancy ?? "";
+  let originOfLoss = claim.originOfLoss ?? "";
+  let inspectionAttendees = claim.inspectionAttendees ?? "";
+  let taskText = claim.tasks.map((task) => task.title).join("\n");
+
+  if (lang === "es") {
+    const translated = await translateToLatinSpanish({
+      lossDescription: lossDescription ?? "",
+      coverageAnalysis,
+      settlementBasis,
+      settlementPoints,
+      settlementCaveats,
+      strategyText,
+      strategyAside,
+      notesText,
+      exclusions,
+      endorsements,
+      dwellingType,
+      constructionType,
+      roofCovering,
+      occupancy,
+      originOfLoss,
+      inspectionAttendees,
+      taskText,
+    });
+    lossDescription = translated.lossDescription || lossDescription;
+    coverageAnalysis = translated.coverageAnalysis || coverageAnalysis;
+    settlementBasis = translated.settlementBasis || settlementBasis;
+    settlementPoints = translated.settlementPoints || settlementPoints;
+    settlementCaveats = translated.settlementCaveats || settlementCaveats;
+    strategyText = translated.strategyText || strategyText;
+    strategyAside = translated.strategyAside || strategyAside;
+    notesText = translated.notesText || notesText;
+    exclusions = translated.exclusions || exclusions;
+    endorsements = translated.endorsements || endorsements;
+    dwellingType = translated.dwellingType || dwellingType;
+    constructionType = translated.constructionType || constructionType;
+    roofCovering = translated.roofCovering || roofCovering;
+    occupancy = translated.occupancy || occupancy;
+    originOfLoss = translated.originOfLoss || originOfLoss;
+    inspectionAttendees = translated.inspectionAttendees || inspectionAttendees;
+    taskText = translated.taskText || taskText;
+  }
+
+  const statusLabel = lang === "es" ? STATUS_LABELS_ES[claim.status] : STATUS_LABELS[claim.status];
+  const lossLabel = lang === "es" ? LOSS_TYPE_LABELS_ES[claim.lossType] : LOSS_TYPE_LABELS[claim.lossType];
+  const translatedTasks = lang === "es" ? taskText.split("\n") : claim.tasks.map((task) => task.title);
+
+  const yesNo = (value: boolean | null | undefined) =>
+    value === true ? copy.yes : value === false ? copy.no : "—";
+
+  const confidence =
+    estimate?.confidence === "HIGH"
+      ? lang === "es"
+        ? "Alta"
+        : "High"
+      : estimate?.confidence === "MEDIUM"
+        ? lang === "es"
+          ? "Media"
+          : "Medium"
+        : estimate
+          ? lang === "es"
+            ? "Baja"
+            : "Low"
+          : null;
+
   return (
     <ClaimPrintActions
       claimNumber={claim.claimNumber}
-      eyebrow="Status Report"
-      hint="This report uses the file as it stands today. It is not the final summary report"
+      eyebrow={copy.eyebrow}
+      hint={copy.hint}
       backHref={`/claims/${claim.id}?tab=reports`}
+      lang={lang}
+      languageHrefs={{
+        en: `/claims/${claim.id}/status-report`,
+        es: `/claims/${claim.id}/status-report?lang=es`,
+      }}
     >
-      <header className="border-b border-brand-white/10 pb-4">
-        <p className="eyebrow">Status Report</p>
+      <div className="border-b border-brand-white/10 pb-4">
+        <p className="eyebrow">{copy.eyebrow}</p>
         <h1 className="mt-2 font-serif text-2xl text-brand-gold">{claim.claimNumber}</h1>
         <p className="mt-2 text-sm text-brand-slate">
-          Information on file as of {todayLabel()}. Prepared for the named insured.
+          {copy.asOf} {todayLabel(lang)}. {copy.prepared}
         </p>
-      </header>
+      </div>
 
       <section>
-        <p className="eyebrow mb-3">File</p>
+        <p className="eyebrow mb-3">{copy.file}</p>
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Insured" value={insured || "—"} />
-          <Field label="Status" value={STATUS_LABELS[claim.status]} />
-          <Field label="Loss" value={LOSS_TYPE_LABELS[claim.lossType]} />
-          <Field label="Date of loss" value={day(claim.dateOfLoss)} />
-          <Field label="Property" value={`${claim.propertyAddress} ${claim.zipCode}`.trim()} />
-          <Field label="County" value={claim.county} />
-          <Field label="Carrier" value={claim.carrierName || "—"} />
-          <Field label="Policy" value={claim.policyNumber || "—"} />
-          <Field label="Carrier claim" value={claim.insurerClaimNumber || "—"} />
-          <Field label="Assigned" value={claim.assignedAdjuster?.name ?? "Unassigned"} />
+          <Field label={copy.insured} value={insured || "—"} />
+          <Field label={copy.status} value={statusLabel} />
+          <Field label={copy.loss} value={lossLabel} />
+          <Field label={copy.dateOfLoss} value={day(claim.dateOfLoss, lang)} />
+          <Field label={copy.property} value={`${claim.propertyAddress} ${claim.zipCode}`.trim()} />
+          <Field label={copy.county} value={claim.county} />
+          <Field label={copy.carrier} value={claim.carrierName || "—"} />
+          <Field label={copy.policy} value={claim.policyNumber || "—"} />
+          <Field label={copy.carrierClaim} value={claim.insurerClaimNumber || "—"} />
+          <Field label={copy.assigned} value={claim.assignedAdjuster?.name ?? copy.unassigned} />
         </dl>
-        {claim.lossDescription ? (
-          <p className="mt-3 whitespace-pre-wrap text-sm text-brand-white/90">{claim.lossDescription}</p>
+        {lossDescription ? (
+          <p className="mt-3 whitespace-pre-wrap text-sm text-brand-white/90">{lossDescription}</p>
         ) : null}
       </section>
 
       <section>
-        <p className="eyebrow mb-3">Settlement range</p>
-        {estimate ? (
-          <div className="space-y-2 text-sm text-brand-white/90">
-            <p>
-              Low {formatCurrency(estimate.range.low)} · Likely {formatCurrency(estimate.range.likely)} · High{" "}
-              {formatCurrency(estimate.range.high)}
-            </p>
-            {estimate.basis ? <p>{estimate.basis}</p> : null}
-            {estimate.generatedAt ? (
-              <p className="text-brand-slate">Range generated {estimate.generatedAt.slice(0, 10)}.</p>
-            ) : null}
-            <p className="text-brand-slate">
-              This range is the settlement estimate on the file. It is not a settlement offer.
-            </p>
-          </div>
+        <p className="eyebrow mb-3">{copy.coverageAnalysis}</p>
+        {coverageAnalysis ? (
+          <p className="whitespace-pre-wrap text-sm text-brand-white/90">{coverageAnalysis}</p>
         ) : (
-          <p className="text-sm text-brand-slate">
-            No settlement range has been generated on this file yet.
-          </p>
+          <p className="text-sm text-brand-slate">{copy.noCoverageAnalysis}</p>
         )}
       </section>
 
       <section>
-        <p className="eyebrow mb-3">Inspection facts on file</p>
-        <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Dwelling" value={claim.dwellingType || "—"} />
-          <Field label="Stories" value={claim.stories != null ? String(claim.stories) : "—"} />
-          <Field label="Construction" value={claim.constructionType || "—"} />
-          <Field label="Roof" value={claim.roofCovering || "—"} />
-          <Field label="Year built" value={claim.yearBuilt != null ? String(claim.yearBuilt) : "—"} />
-          <Field label="Occupancy" value={claim.occupancy || "—"} />
-          <Field label="Origin of loss" value={claim.originOfLoss || "—"} />
-          <Field label="Inspection attendees" value={claim.inspectionAttendees || "—"} />
-          <Field label="Mold observed" value={yesNo(claim.moldObserved)} />
-          <Field label="Contents damaged" value={yesNo(claim.contentsDamaged)} />
-          <Field label="Home habitable" value={yesNo(claim.homeHabitable)} />
-          <Field label="Mitigation company" value={claim.mitigationCompany || "—"} />
-        </dl>
-        {claim.mitigationServices ? (
-          <p className="mt-3 whitespace-pre-wrap text-sm text-brand-white/90">{claim.mitigationServices}</p>
-        ) : null}
-        {claim.aleDetails ? (
-          <p className="mt-3 whitespace-pre-wrap text-sm text-brand-white/90">{claim.aleDetails}</p>
-        ) : null}
-        {claim.priorLosses ? (
-          <p className="mt-3 whitespace-pre-wrap text-sm text-brand-white/90">{claim.priorLosses}</p>
-        ) : null}
+        <p className="eyebrow mb-3">{copy.determination}</p>
+        <div className="space-y-4 text-sm text-brand-white/90">
+          <div>
+            <p className="font-sans text-[9px] font-bold uppercase tracking-[0.2em] text-brand-slate">
+              {copy.policyDetermination}
+            </p>
+            {coverageAnalysis ? (
+              <p className="mt-2 whitespace-pre-wrap">{coverageAnalysis}</p>
+            ) : (
+              <p className="mt-2 text-brand-slate">{copy.noPolicyDetermination}</p>
+            )}
+            {exclusions ? (
+              <p className="mt-2 whitespace-pre-wrap">
+                {copy.exclusions}: {exclusions}
+              </p>
+            ) : null}
+            {endorsements ? (
+              <p className="mt-2 whitespace-pre-wrap">
+                {copy.endorsements}: {endorsements}
+              </p>
+            ) : null}
+          </div>
+          <div>
+            <p className="font-sans text-[9px] font-bold uppercase tracking-[0.2em] text-brand-slate">
+              {copy.settlementDetermination}
+            </p>
+            {estimate ? (
+              <div className="mt-2 space-y-2">
+                <p>
+                  {copy.low} {formatCurrency(estimate.range.low)} · {copy.likely}{" "}
+                  {formatCurrency(estimate.range.likely)} · {copy.high} {formatCurrency(estimate.range.high)}
+                </p>
+                {settlementBasis ? <p>{settlementBasis}</p> : null}
+                {settlementPoints ? <p className="whitespace-pre-wrap">{settlementPoints}</p> : null}
+                {settlementCaveats ? <p className="whitespace-pre-wrap text-brand-slate">{settlementCaveats}</p> : null}
+              </div>
+            ) : (
+              <p className="mt-2 text-brand-slate">{copy.noRange}</p>
+            )}
+          </div>
+          <div>
+            <p className="font-sans text-[9px] font-bold uppercase tracking-[0.2em] text-brand-slate">
+              {copy.likelihood}
+            </p>
+            {confidence ? (
+              <div className="mt-2 space-y-2">
+                <p>
+                  {copy.likelihoodLead}: {confidence}.
+                </p>
+                {settlementBasis ? <p>{settlementBasis}</p> : null}
+                {settlementCaveats ? <p className="whitespace-pre-wrap">{settlementCaveats}</p> : null}
+              </div>
+            ) : (
+              <p className="mt-2 text-brand-slate">{copy.noLikelihood}</p>
+            )}
+          </div>
+          <div>
+            <p className="font-sans text-[9px] font-bold uppercase tracking-[0.2em] text-brand-slate">
+              {copy.strategy}
+            </p>
+            {lang === "es" ? (
+              <p className="mt-2 whitespace-pre-wrap">{strategyText}</p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {strategy.plays.map((play) => (
+                  <li key={play.id}>
+                    {play.coverage}: {play.title} · {STANCE_LABEL[play.stance]}. {play.summary}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {strategyAside ? <p className="mt-2">{strategyAside}</p> : null}
+          </div>
+        </div>
       </section>
 
       <section>
-        <p className="eyebrow mb-3">Coverage on file</p>
-        <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Coverage A" value={formatCurrency(claim.coverageALimit?.toString())} />
-          <Field label="Coverage B" value={formatCurrency(claim.coverageBLimit?.toString())} />
-          <Field label="Coverage C" value={formatCurrency(claim.coverageCLimit?.toString())} />
-          <Field label="Coverage D" value={formatCurrency(claim.coverageDLimit?.toString())} />
+        <p className="eyebrow mb-3">{copy.settlement}</p>
+        {estimate ? (
+          <div className="space-y-2 text-sm text-brand-white/90">
+            <p>
+              {copy.low} {formatCurrency(estimate.range.low)} · {copy.likely}{" "}
+              {formatCurrency(estimate.range.likely)} · {copy.high} {formatCurrency(estimate.range.high)}
+            </p>
+            {settlementBasis ? <p>{settlementBasis}</p> : null}
+            {estimate.generatedAt ? (
+              <p className="text-brand-slate">
+                {copy.rangeGenerated} {estimate.generatedAt.slice(0, 10)}.
+              </p>
+            ) : null}
+            <p className="text-brand-slate">{copy.rangeNote}</p>
+          </div>
+        ) : (
+          <p className="text-sm text-brand-slate">{copy.noRange}</p>
+        )}
+      </section>
+
+      <section>
+        <p className="eyebrow mb-3">{copy.inspection}</p>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <Field label={copy.dwelling} value={dwellingType || "—"} />
+          <Field label={copy.stories} value={claim.stories != null ? String(claim.stories) : "—"} />
+          <Field label={copy.construction} value={constructionType || "—"} />
+          <Field label={copy.roof} value={roofCovering || "—"} />
+          <Field label={copy.yearBuilt} value={claim.yearBuilt != null ? String(claim.yearBuilt) : "—"} />
+          <Field label={copy.occupancy} value={occupancy || "—"} />
+          <Field label={copy.origin} value={originOfLoss || "—"} />
+          <Field label={copy.attendees} value={inspectionAttendees || "—"} />
+          <Field label={copy.mold} value={yesNo(claim.moldObserved)} />
+          <Field label={copy.contentsDamaged} value={yesNo(claim.contentsDamaged)} />
+          <Field label={copy.habitable} value={yesNo(claim.homeHabitable)} />
+          <Field label={copy.mitigation} value={claim.mitigationCompany || "—"} />
         </dl>
-        {claim.policyExclusions ? (
-          <p className="mt-3 whitespace-pre-wrap text-sm text-brand-white/90">{claim.policyExclusions}</p>
-        ) : null}
-        {claim.policyEndorsements ? (
-          <p className="mt-3 whitespace-pre-wrap text-sm text-brand-white/90">{claim.policyEndorsements}</p>
-        ) : null}
-        {claim.coverageAnalysis ? (
-          <p className="mt-3 whitespace-pre-wrap text-sm text-brand-white/90">{claim.coverageAnalysis}</p>
-        ) : null}
+      </section>
+
+      <section>
+        <p className="eyebrow mb-3">{copy.coverage}</p>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <Field label={copy.coverageA} value={formatCurrency(claim.coverageALimit?.toString())} />
+          <Field label={copy.coverageB} value={formatCurrency(claim.coverageBLimit?.toString())} />
+          <Field label={copy.coverageC} value={formatCurrency(claim.coverageCLimit?.toString())} />
+          <Field label={copy.coverageD} value={formatCurrency(claim.coverageDLimit?.toString())} />
+        </dl>
         {claim.policies.map((policy) => (
           <div key={policy.id} className="mt-3 text-sm text-brand-white/90">
             <p>
-              {policy.label || POLICY_LINE_LABELS[policy.line]}
+              {policy.label ||
+                (lang === "es" ? POLICY_LINE_LABELS_ES[policy.line] : POLICY_LINE_LABELS[policy.line])}
               {policy.carrierName ? ` · ${policy.carrierName}` : ""}
             </p>
             {parseLimitsJson(policy.limits)
@@ -184,43 +399,39 @@ export default async function StatusReportPage({ params }: { params: { id: strin
                   {limit.label}: {formatCurrency(String(limit.amount))}
                 </p>
               ))}
-            {policy.analysis ? <p className="mt-1 whitespace-pre-wrap">{policy.analysis}</p> : null}
           </div>
         ))}
       </section>
 
       <section>
-        <p className="eyebrow mb-3">Figures on file</p>
+        <p className="eyebrow mb-3">{copy.figures}</p>
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Estimated value" value={formatCurrency(claim.estimatedValue?.toString())} />
+          <Field label={copy.estimatedValue} value={formatCurrency(claim.estimatedValue?.toString())} />
           <Field label="RCV" value={formatCurrency(claim.rcvAmount?.toString())} />
           <Field label="ACV" value={formatCurrency(claim.acvAmount?.toString())} />
-          <Field label="Demand" value={formatCurrency(claim.demandAmount?.toString())} />
-          <Field label="Demand sent" value={day(claim.demandSentDate)} />
-          <Field label="Settlement" value={formatCurrency(claim.settlementAmount?.toString())} />
-          <Field label="Carrier payments logged" value={formatCurrency(paid)} />
+          <Field label={copy.demand} value={formatCurrency(claim.demandAmount?.toString())} />
+          <Field label={copy.demandSent} value={day(claim.demandSentDate, lang)} />
+          <Field label={copy.settlementAmount} value={formatCurrency(claim.settlementAmount?.toString())} />
+          <Field label={copy.carrierPaid} value={formatCurrency(paid)} />
         </dl>
-        {claim.settlementNotes ? (
-          <p className="mt-3 whitespace-pre-wrap text-sm text-brand-white/90">{claim.settlementNotes}</p>
-        ) : null}
       </section>
 
       <section>
-        <p className="eyebrow mb-3">Progress</p>
+        <p className="eyebrow mb-3">{copy.progress}</p>
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Initial contact" value={day(claim.initialContactDate)} />
-          <Field label="Appointment" value={day(claim.scheduledAppointmentDate)} />
-          <Field label="Inspection" value={day(claim.lossInspectedDate)} />
-          <Field label="Estimate created" value={day(claim.estimateCreatedDate)} />
-          <Field label="Estimate sent" value={day(claim.estimateSentDate)} />
-          <Field label="Open tasks" value={String(claim.tasks.length)} />
+          <Field label={copy.initialContact} value={day(claim.initialContactDate, lang)} />
+          <Field label={copy.appointment} value={day(claim.scheduledAppointmentDate, lang)} />
+          <Field label={copy.inspectionDate} value={day(claim.lossInspectedDate, lang)} />
+          <Field label={copy.estimateCreated} value={day(claim.estimateCreatedDate, lang)} />
+          <Field label={copy.estimateSent} value={day(claim.estimateSentDate, lang)} />
+          <Field label={copy.openTasks} value={String(claim.tasks.length)} />
         </dl>
         {claim.tasks.length ? (
           <ul className="mt-3 space-y-1 text-sm text-brand-white/90">
-            {claim.tasks.map((task) => (
+            {claim.tasks.map((task, index) => (
               <li key={task.id}>
-                {task.title}
-                {task.dueDate ? ` · due ${day(task.dueDate)}` : ""}
+                {translatedTasks[index] || task.title}
+                {task.dueDate ? ` · ${copy.due} ${day(task.dueDate, lang)}` : ""}
               </li>
             ))}
           </ul>
@@ -228,15 +439,16 @@ export default async function StatusReportPage({ params }: { params: { id: strin
       </section>
 
       <section>
-        <p className="eyebrow mb-3">Contacts on file</p>
+        <p className="eyebrow mb-3">{copy.contacts}</p>
         {claim.contacts.length === 0 ? (
-          <p className="text-sm text-brand-slate">No contacts added yet.</p>
+          <p className="text-sm text-brand-slate">{copy.noContacts}</p>
         ) : (
           <ul className="space-y-1 text-sm text-brand-white/90">
             {claim.contacts.map((contact) => (
               <li key={contact.id}>
                 {contact.name}
-                {contact.company ? ` · ${contact.company}` : ""} · {CONTACT_KIND_LABELS[contact.kind]}
+                {contact.company ? ` · ${contact.company}` : ""} ·{" "}
+                {lang === "es" ? CONTACT_KIND_LABELS_ES[contact.kind] : CONTACT_KIND_LABELS[contact.kind]}
               </li>
             ))}
           </ul>
@@ -244,9 +456,9 @@ export default async function StatusReportPage({ params }: { params: { id: strin
       </section>
 
       <section>
-        <p className="eyebrow mb-3">Contents confirmed</p>
+        <p className="eyebrow mb-3">{copy.contents}</p>
         {claim.contentsItems.length === 0 ? (
-          <p className="text-sm text-brand-slate">No confirmed contents lines yet.</p>
+          <p className="text-sm text-brand-slate">{copy.noContents}</p>
         ) : (
           <ul className="space-y-1 text-sm text-brand-white/90">
             {claim.contentsItems.map((item) => (
@@ -260,14 +472,15 @@ export default async function StatusReportPage({ params }: { params: { id: strin
       </section>
 
       <section>
-        <p className="eyebrow mb-3">Payments logged</p>
+        <p className="eyebrow mb-3">{copy.payments}</p>
         {claim.payments.length === 0 ? (
-          <p className="text-sm text-brand-slate">No payments recorded yet.</p>
+          <p className="text-sm text-brand-slate">{copy.noPayments}</p>
         ) : (
           <ul className="space-y-1 text-sm text-brand-white/90">
             {claim.payments.map((payment) => (
               <li key={payment.id}>
-                {day(payment.date)} · {PAYMENT_TYPE_LABELS[payment.type]} ·{" "}
+                {day(payment.date, lang)} ·{" "}
+                {lang === "es" ? PAYMENT_TYPE_LABELS_ES[payment.type] : PAYMENT_TYPE_LABELS[payment.type]} ·{" "}
                 {formatCurrency(payment.amount.toString())}
               </li>
             ))}
@@ -276,29 +489,23 @@ export default async function StatusReportPage({ params }: { params: { id: strin
       </section>
 
       <section>
-        <p className="eyebrow mb-3">Recent file notes</p>
+        <p className="eyebrow mb-3">{copy.notes}</p>
         {claim.notes.length === 0 ? (
-          <p className="text-sm text-brand-slate">No notes on the file yet.</p>
+          <p className="text-sm text-brand-slate">{copy.noNotes}</p>
         ) : (
-          <ul className="space-y-2 text-sm text-brand-white/90">
-            {claim.notes.map((note) => (
-              <li key={note.id} className="whitespace-pre-wrap">
-                {note.body}
-              </li>
-            ))}
-          </ul>
+          <p className="whitespace-pre-wrap text-sm text-brand-white/90">{notesText}</p>
         )}
       </section>
 
       <section>
-        <p className="eyebrow mb-3">Documents on file</p>
+        <p className="eyebrow mb-3">{copy.documents}</p>
         {claim.documents.length === 0 ? (
-          <p className="text-sm text-brand-slate">No documents lodged yet.</p>
+          <p className="text-sm text-brand-slate">{copy.noDocuments}</p>
         ) : (
           <ul className="space-y-1 text-sm text-brand-white/90">
             {claim.documents.map((doc) => (
               <li key={doc.id}>
-                {doc.fileName} · {DOC_TYPE_LABELS[doc.docType]}
+                {doc.fileName} · {lang === "es" ? DOC_TYPE_LABELS_ES[doc.docType] : DOC_TYPE_LABELS[doc.docType]}
               </li>
             ))}
           </ul>

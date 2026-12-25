@@ -77,7 +77,8 @@ export function AppShell({ children, user }: AppShellProps) {
       <main
         className={cn(
           "mx-auto max-w-[1400px] px-4 py-6 animate-fade-up motion-reduce:animate-none sm:px-6 sm:py-8",
-          pathname.includes("/print") && "print:max-w-none print:px-0 print:py-0"
+          /\/(print|status-report|summary-report|estimate-prep|blackline-sketch)(\/|$)/.test(pathname) &&
+            "print:max-w-none print:px-0 print:py-0"
         )}
       >
         {children}

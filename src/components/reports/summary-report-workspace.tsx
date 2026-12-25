@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { applySpanishSummaryLabels, type ReportLang } from "@/lib/reports/report-language";
 
 type Props = {
   payload: SummaryReportPayload;
@@ -33,6 +34,7 @@ type Props = {
   backHref: string;
   siblingHref?: string;
   siblingLabel?: string;
+  lang?: ReportLang;
 };
 
 type Mode = "preview" | "edit";
@@ -43,6 +45,7 @@ export function SummaryReportWorkspace({
   backHref,
   siblingHref,
   siblingLabel,
+  lang = "en",
 }: Props) {
   const router = useRouter();
   const canWrite = editable && !payload.claim.isArchived;
@@ -60,7 +63,10 @@ export function SummaryReportWorkspace({
     () => resolveSummaryReport(payload, { header, sections, status }),
     [payload, header, sections, status]
   );
-  const html = useMemo(() => renderSummaryReportHtml(view), [view]);
+  const html = useMemo(() => {
+    const rendered = renderSummaryReportHtml(view);
+    return lang === "es" ? applySpanishSummaryLabels(rendered) : rendered;
+  }, [view, lang]);
   const checklist = useMemo(() => summaryReportChecklist(view), [view]);
   const done = checklist.filter((c) => c.complete).length;
 
@@ -151,6 +157,12 @@ export function SummaryReportWorkspace({
             </p>
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-end">
+            <Button asChild size="sm" variant={lang === "en" ? "solid" : "outline"}>
+              <Link href={`/claims/${payload.claim.id}/summary-report`}>English</Link>
+            </Button>
+            <Button asChild size="sm" variant={lang === "es" ? "solid" : "outline"}>
+              <Link href={`/claims/${payload.claim.id}/summary-report?lang=es`}>Español</Link>
+            </Button>
             <Button asChild size="sm" variant="outline">
               <Link href={backHref}>Back to File</Link>
             </Button>
@@ -176,7 +188,7 @@ export function SummaryReportWorkspace({
               </Button>
             ) : null}
             <Button size="sm" variant="solid" className="col-span-2" onClick={print}>
-              Print / Save PDF
+              {lang === "es" ? "Imprimir / Guardar PDF" : "Print / Save PDF"}
             </Button>
           </div>
         </div>

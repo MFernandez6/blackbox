@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import type { ReportLang } from "@/lib/reports/report-language";
+import { STATUS_REPORT_COPY, withReportLang } from "@/lib/reports/report-language";
 
 type Props = {
   children: React.ReactNode;
@@ -10,6 +12,8 @@ type Props = {
   eyebrow?: string;
   hint?: string;
   backHref?: string;
+  lang?: ReportLang;
+  languageHrefs?: { en: string; es: string };
 };
 
 export function ClaimPrintActions({
@@ -18,10 +22,20 @@ export function ClaimPrintActions({
   eyebrow = "Demand Packet",
   hint,
   backHref,
+  lang = "en",
+  languageHrefs,
 }: Props) {
   const params = useParams();
   const claimId = typeof params?.id === "string" ? params.id : "";
   const back = backHref ?? (claimId ? `/claims/${claimId}?tab=demand` : "");
+  const copy = STATUS_REPORT_COPY[lang];
+
+  function printReport() {
+    const previous = document.title;
+    if (claimNumber) document.title = `${eyebrow} ${claimNumber}`;
+    window.print();
+    document.title = previous;
+  }
 
   return (
     <div className="print-sheet space-y-6">
@@ -34,13 +48,26 @@ export function ClaimPrintActions({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {languageHrefs ? (
+            <>
+              <Button asChild size="sm" variant={lang === "en" ? "solid" : "outline"}>
+                <Link href={languageHrefs.en}>{copy.english}</Link>
+              </Button>
+              <Button asChild size="sm" variant={lang === "es" ? "solid" : "outline"}>
+                <Link href={languageHrefs.es}>{copy.spanish}</Link>
+              </Button>
+            </>
+          ) : null}
           {back ? (
             <Button asChild size="sm" variant="outline">
-              <Link href={back}>Back to File</Link>
+              <Link href={withReportLang(back, lang)}>{copy.back}</Link>
             </Button>
           ) : null}
-          <Button size="sm" variant="solid" onClick={() => window.print()}>
-            Print / Save PDF
+          <Button size="sm" variant="solid" onClick={printReport}>
+            {copy.print}
+          </Button>
+          <Button size="sm" variant="outline" onClick={printReport}>
+            {copy.download}
           </Button>
         </div>
       </div>

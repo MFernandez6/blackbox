@@ -44,6 +44,9 @@ export function ReportsTab({
             <Button asChild size="sm" variant="solid">
               <Link href={`/claims/${claim.id}/status-report`}>Open status report</Link>
             </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/claims/${claim.id}/status-report?lang=es`}>Informe en español</Link>
+            </Button>
           </div>
         </div>
       </section>
@@ -75,6 +78,9 @@ export function ReportsTab({
           <div className="flex w-full flex-col gap-2 sm:w-auto">
             <Button asChild size="sm" variant="solid">
               <Link href={reportHref}>{report.saved ? "Open report" : "Start report"}</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`${reportHref}?lang=es`}>Informe resumen en español</Link>
             </Button>
             <Button asChild size="sm" variant="outline">
               <a
