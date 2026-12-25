@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema } from "@/lib/schemas/claim";
+import { establishSuiteSession } from "@/lib/suite-client";
 import type { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,7 @@ export default function LoginForm() {
       if (res.error === "MFA_INVALID") setOtp("");
       return;
     }
+    await establishSuiteSession();
     router.push("/dashboard");
     router.refresh();
   }

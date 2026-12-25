@@ -86,6 +86,12 @@ export const authOptions: NextAuthOptions = {
       },
     }),
   ],
+  events: {
+    async signOut() {
+      const { clearSuiteSession } = await import("@/lib/suite-session");
+      clearSuiteSession();
+    },
+  },
   callbacks: {
     async jwt({ token, user }) {
       if (user) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { signOut } from "next-auth/react";
+import { suiteSignOut } from "@/lib/suite-client";
 import Link from "next/link";
 import { ChevronDown, LogOut, Moon, ShieldCheck, Siren, Sun, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -130,7 +130,7 @@ export function AccountMenu({ user }: Props) {
           <button
             type="button"
             role="menuitem"
-            onClick={() => signOut({ callbackUrl: "/login" })}
+            onClick={() => void suiteSignOut("/login")}
             className="flex w-full items-center gap-2 rounded-md px-2 py-2 font-sans text-[10px] font-bold uppercase tracking-[0.2em] text-brand-white/80 transition-colors hover:bg-brand-gold/10 hover:text-brand-gold"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden />

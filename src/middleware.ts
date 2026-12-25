@@ -1,5 +1,6 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
+import { suiteCookiePresent } from "@/lib/suite-cookie";
 
 const ACCOUNT_PATH = "/account";
 
@@ -8,6 +9,12 @@ export default withAuth(
     const token = req.nextauth.token;
     const path = req.nextUrl.pathname;
     const isApi = path.startsWith("/api/");
+    if ((!token || token.revoked) && suiteCookiePresent(req.cookies) && !isApi) {
+      const url = req.nextUrl.clone();
+      url.pathname = "/api/suite/continue";
+      url.search = `?callbackUrl=${encodeURIComponent(`${path}${req.nextUrl.search}`)}`;
+      return NextResponse.redirect(url);
+    }
     if (!token || isApi || path.startsWith(ACCOUNT_PATH)) return NextResponse.next();
 
     const mfaSetupRequired =
@@ -22,7 +29,8 @@ export default withAuth(
   },
   {
     callbacks: {
-      authorized: ({ token }) => !!token && !token.revoked,
+      authorized: ({ token, req }) =>
+        (!!token && !token.revoked) || suiteCookiePresent(req.cookies),
     },
     pages: {
       signIn: "/login",

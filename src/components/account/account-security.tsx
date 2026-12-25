@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
+import { suiteSignOut } from "@/lib/suite-client";
 import { toast } from "sonner";
 import {
   beginMfaEnrollmentAction,
@@ -117,7 +118,7 @@ function PasswordSection({ user }: { user: Props["user"] }) {
       return;
     }
     toast.success("Password changed — sign in again");
-    await signOut({ callbackUrl: "/login?reason=password" });
+    await suiteSignOut("/login?reason=password");
   }
 
   return (
@@ -220,7 +221,7 @@ function MfaSection({ enabled, mandatory }: { enabled: boolean; mandatory: boole
     setBusy(false);
     if (!result.ok) return setError(result.error);
     toast.success("MFA disabled — sign in again");
-    await signOut({ callbackUrl: "/login" });
+    await suiteSignOut("/login");
   }
 
   return (
